@@ -53,12 +53,10 @@ void mosfet_stop(Mosfet *m, uint id) {
 
 void mosfet_update_all(Mosfet *m) {
     absolute_time_t now = get_absolute_time();
-    for (uint i = 0; i < MOSFET_COUNT; ++i) {
+    for (int i = 0; i < MOSFET_COUNT; i++) {
         switch (m[i].state) {
-
         case MOSFET_WAIT:
-            // Startzeit erreicht?
-            if (absolute_time_diff_us(m[i].change_at, now) >= 0) {
+            if (absolute_time_diff_us(now, m[i].change_at) <= 0) {
                 gpio_put(m[i].pin, 1);
                 m[i].state     = MOSFET_ON;
                 m[i].change_at = delayed_by_ms(now, m[i].on_ms);
@@ -66,23 +64,22 @@ void mosfet_update_all(Mosfet *m) {
             break;
 
         case MOSFET_ON:
-            if (absolute_time_diff_us(m[i].change_at, now) >= 0) {
+            if (absolute_time_diff_us(now, m[i].change_at) <= 0) {
                 gpio_put(m[i].pin, 0);
                 m[i].state     = MOSFET_OFF;
-                m[i].change_at = delayed_by_ms(now, m[i].off_ms);
+                m[i].change_at = delayed_by_ms(now, m[i].off_ms); // z.B. 500 ms
             }
             break;
 
         case MOSFET_OFF:
-            if (absolute_time_diff_us(m[i].change_at, now) >= 0) {
+            if (absolute_time_diff_us(now, m[i].change_at) <= 0) {
                 gpio_put(m[i].pin, 1);
                 m[i].state     = MOSFET_ON;
-                m[i].change_at = delayed_by_ms(now, m[i].on_ms);
+                m[i].change_at = delayed_by_ms(now, m[i].on_ms);  // z.B. 5000 ms
             }
             break;
 
-        default: break;
+        default: /* MOSFET_IDLE etc. */ break;
         }
     }
 }
-
