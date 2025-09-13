@@ -9,12 +9,30 @@
 int client_ms_since_rx(void);
 
 // Wie lange ohne Daten, bis wir auf 0 stellen (in Millisekunden)
-#define NO_DATA_TIMEOUT_MS 4000
+#define NO_DATA_TIMEOUT_MS 5000
 
 bool sensor_finger_present(void);
 
+#define I2C_SDA     2
+#define I2C_SCL     3
+
+#define HUSB238_ADDR 0x08
+// --- I2C HUSB238 Setup ---
+void setup_husb238_max_power() {
+    i2c_init(i2c1, 100 * 1000);
+    gpio_set_function(I2C_SDA, GPIO_FUNC_I2C);
+    gpio_set_function(I2C_SCL, GPIO_FUNC_I2C);
+    gpio_pull_up(I2C_SDA);
+    gpio_pull_up(I2C_SCL);
+
+    uint8_t buf[3] = {0x30, 0x14, 0x05}; // max Power Beispiel
+    i2c_write_blocking(i2c1, HUSB238_ADDR, buf, 3, false);
+}
 
 int main(){
+// --- I2C HUSB238 Setup ---
+void setup_husb238_max_power();
+
     stdio_init_all();
 
     init_led();
@@ -53,7 +71,7 @@ int main(){
             // bei aktiven Daten sicherstellen, dass Bewegung erlaubt ist
             servo_set_actuation_enabled(true);
         }
-        if(have_recent_data);
+        if(have_recent_data)
         led_on();
 
     // WICHTIG: immer laufen lassen -> misst & sendet auch ohne Empfang

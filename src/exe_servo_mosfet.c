@@ -9,7 +9,7 @@ static absolute_time_t last_send_time;       // Zeitstempel letzter Sendung
 /* --- NEU: Staffelzeiten --- */
 #define STAGGER_ON_DELAY_MS   800   // nach Finger-ON: Wartezeit bis MOSFET-Start
 #define STAGGER_OFF_DELAY_MS  200   // nach MOSFET-OFF: Wartezeit bis Servo zentrieren
-#define LAST_DELAY_MS  3000  
+#define LAST_DELAY_MS  5100  
 
 // Zustände nur einmal anlegen (static = Dateibereich, bleiben über Aufrufe hinweg erhalten)
 static uint32_t ir_buffer[MOVING_AVG_SIZE] = {0};
@@ -37,9 +37,15 @@ float bpm_avg = 0;
 
 static bool init_done = false;
 
+// Laufzeiten der Gruppe (wie beim Start benutzt)
+#define M_OSC_ON_MS    5000u
+#define M_OSC_OFF_MS   6000u
+static bool mosfets_running = false;          // hast du schon
+static absolute_time_t group_cycle_end = 0;   // Ende *der ganzen Gruppe*
+
+
 /* --- NEU: Zustände für Staffelung --- */
-static bool finger_on_prev          = false;   // vorheriger Fingerstatus
-static bool mosfets_running         = false;   // laufen die MOSFETs bereits?
+static bool finger_on_prev          = false;   // laufen die MOSFETs bereits?
 static absolute_time_t finger_on_since;        // Zeitpunkt Finger-ON (für verzögerten MOSFET-Start)
 
 static bool awaiting_center_after_off = false; // warten wir aufs Zentrieren nach OFF?
@@ -83,11 +89,6 @@ void servo_mosfet(Servo servos[], Mosfet mosfets[])
                     */
                     if (finger_on_prev) {
                         servo_set_actuation_enabled(false);
-                        // nur beim Wechsel von ON -> OFF auslösen
-                        for (int i = 0; i < MOSFET_COUNT; i++) mosfet_stop(mosfets, i);
-                        mosfets_running = false;
-
-                        mosfets_off_time = get_absolute_time();
                         awaiting_center_after_off = true;
                         servo_center_all(servos);
 
@@ -104,7 +105,6 @@ void servo_mosfet(Servo servos[], Mosfet mosfets[])
                     if (!finger_on_prev) {
                         // Rising edge: neuen Zyklus vorbereiten
                         finger_on_since = get_absolute_time();
-                        mosfets_running = false;
                         awaiting_center_after_off = false; // evtl. off-Zentrierung abbrechen
                     }
 
@@ -145,26 +145,37 @@ void servo_mosfet(Servo servos[], Mosfet mosfets[])
     }
 
 
-    if (actuation_enabled) {
-        if (!mosfets_running) {
-            // MOSFETs starten (0 + 1 sofort, 2 nach Delay)
-            printf("Mosfets running");
-            mosfet_start_oscillate_delayed(mosfets, 0, 5000, 500, 0);
-            mosfet_start_oscillate_delayed(mosfets, 1, 5000, 500, 0);
-            mosfet_start_oscillate_delayed(mosfets, 2, 5000, 500, LAST_DELAY_MS);
-            mosfets_running = true;
-        }
+// --- Datengetriebener Gruppenzyklus ---
+if (have_data) {
+    if (!mosfets_running) {
+        // Start: 0 & 1 sofort, 2 nach LAST_DELAY_MS
+        mosfet_start_oscillate_delayed(mosfets, 0, M_OSC_ON_MS, M_OSC_OFF_MS, 0);
+        mosfet_start_oscillate_delayed(mosfets, 1, M_OSC_ON_MS, M_OSC_OFF_MS, 0);
+        mosfet_start_oscillate_delayed(mosfets, 2, M_OSC_ON_MS, 500, 5100);
+
+        // Zyklus-Ende ist: Start jetzt + Verzögerung des Letzten + dessen ON + dessen OFF
+        group_cycle_end = delayed_by_ms(get_absolute_time(),
+                                        LAST_DELAY_MS + M_OSC_ON_MS + M_OSC_OFF_MS);
+
+        printf("Mosfet\n");
+        mosfets_running = true;
     } else {
-        if (mosfets_running) {
-            // Stoppe alle MOSFETs wenn keine Daten mehr
+        // Wenn der letzte MOSFET seinen ON+OFF-Zyklus beendet hat -> Gruppe stoppen & re-armen
+        if (absolute_time_diff_us(get_absolute_time(), group_cycle_end) <= 0) {
             for (int i = 0; i < MOSFET_COUNT; i++) mosfet_stop(mosfets, i);
-            mosfets_running = false;
+            mosfets_running = false;   // -> nächster Tick startet die Gruppe erneut (solange have_data)
         }
     }
+} else {
+    // Keine Daten -> hart stoppen
+    if (mosfets_running) {
+        for (int i = 0; i < MOSFET_COUNT; i++) mosfet_stop(mosfets, i);
+        mosfets_running = false;
+    }
+}
 
-    // MOSFET-State-Maschine stets updaten
-    mosfet_update_all(mosfets);
-
+// State-Machine immer ticken lassen (WICHTIG: nach der Logik oben)
+mosfet_update_all(mosfets);
     // Servos immer ticken lassen
     if(actuation_enabled)
     servo_tick(servos);
