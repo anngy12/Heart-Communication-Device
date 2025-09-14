@@ -13,11 +13,11 @@ extern const uint SERVO_PINS[SERVO_COUNT];
 
 typedef struct {
     uint pin;
-    float amplitude;        // 90 -> 0..180
-    float bpm;              // Vollzyklen/Minute (0→180→0)
-    float speed_mul;        // Geschw.-Multiplikator (1.0 = 1:1 zu BPM)
-    float phase;            // laufende Phase 0..1
-    float phase_offset;     // fester Phasenversatz 0..1
+    float amplitude;        
+    float bpm;              
+    float speed_mul;       
+    float phase;           
+    float phase_offset;     
     absolute_time_t last_ts;
     bool enabled;
 } Servo;
@@ -25,8 +25,8 @@ typedef struct {
 void servo_init_all(void);
 void set_servo_angle(uint pin, float angle);
 
-void servo_set_bpm(Servo *servos, float bpm);          // ändert Tempo, nicht Phase/Offsets
-void servo_set_speed_multiplier(Servo *servos, float mul); // 0.1..5.0 empfohlen
+void servo_set_bpm(Servo *servos, float bpm);          
+void servo_set_speed_multiplier(Servo *servos, float mul);
 void servo_tick(Servo *servos);
 void servo_center_all(Servo *servos);
 

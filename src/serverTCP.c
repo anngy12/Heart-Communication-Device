@@ -1,6 +1,5 @@
-#include "include/serverTCP.h"   // deklariert server_last_bpm/server_bpm_new o. server_take_bpm()
+#include "serverTCP.h"
 
-/* --- Dateiweite Zustände --- */
 tcp_server_t server = {0};
 char recv_buf[64];
 int recv_pos = 0;
@@ -8,11 +7,8 @@ int recv_pos = 0;
 volatile int  server_last_bpm = -1;
 volatile bool server_bpm_new  = false;
 
-
-// Zeitstempel des letzten *vollständig* empfangenen BPM-Befehls
 static absolute_time_t last_rx_time;
 
-// öffentlich nutzbare Hilfsfunktion: Millisekunden seit letztem Empfang
 int server_ms_since_rx(void) {
     return (int)(absolute_time_diff_us(last_rx_time, get_absolute_time()) / 1000);
 }
@@ -26,15 +22,13 @@ static err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, er
     }
     if (err != ERR_OK) { pbuf_free(p); return err; }
 
-    // 1) gesamte pbuf-Kette verarbeiten
     for (struct pbuf *q = p; q; q = q->next) {
         const char *data = (const char *)q->payload;
         u16_t len = q->len;
 
-        // 2) sicher anhängen (Overflow-Schutz)
         while (len) {
             u16_t cap = (u16_t)(sizeof(recv_buf) - recv_pos);
-            if (cap == 0) { recv_pos = 0; cap = sizeof(recv_buf); }  // reset bei vollem Puffer
+            if (cap == 0) { recv_pos = 0; cap = sizeof(recv_buf); }
             u16_t n = len < cap ? len : cap;
 
             memcpy(&recv_buf[recv_pos], data, n);
@@ -42,20 +36,17 @@ static err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, er
             data     += n;
             len      -= n;
 
-            // Zeilenweise parsen (wie zuvor)
             char *newline;
             while ((newline = memchr(recv_buf, '\n', recv_pos))) {
-                *newline = '\0';                         // String beenden
-                if (newline > recv_buf && *(newline-1) == '\r') *(newline-1) = '\0'; // CRLF support
+                *newline = '\0';                         
+                if (newline > recv_buf && *(newline-1) == '\r') *(newline-1) = '\0'; 
 
                 int bpm = atoi(recv_buf);
                 server_last_bpm = bpm;
                 server_bpm_new  = true;
                 printf("Server empfing BPM: %d\n", bpm);
-                // Zeitstempel aktualisieren, da wir eine komplette Zeile (BPM) erhalten haben
                 last_rx_time = get_absolute_time();
 
-                // Rest nach vorne schieben
                 int remaining = recv_pos - (int)(newline + 1 - recv_buf);
                 memmove(recv_buf, newline + 1, remaining);
                 recv_pos = remaining;
@@ -111,10 +102,9 @@ int init_wifi(){
     cyw43_arch_enable_ap_mode(WIFI_SSID, WIFI_PASS, CYW43_AUTH_WPA2_AES_PSK);
     printf("AP gestartet: SSID=%s, IP=192.168.4.1\n", WIFI_SSID);
 
-    // TCP-Server starten
     last_rx_time = get_absolute_time();
     struct tcp_pcb *pcb = tcp_new_ip_type(IPADDR_TYPE_ANY);
-    tcp_bind(pcb, IP_ANY_TYPE, 4242);   // Port 4242
+    tcp_bind(pcb, IP_ANY_TYPE, 4242);
     pcb = tcp_listen(pcb);
     tcp_accept(pcb, tcp_server_accept);
 }
