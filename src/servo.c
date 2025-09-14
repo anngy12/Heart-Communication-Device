@@ -5,7 +5,7 @@
 
 
 const uint SERVO_PINS[SERVO_COUNT] = {16, 17, 18};
-static const uint32_t SERVO_WRAP = 20000; // 50 Hz bei 1 MHz PWM-Basis
+static const uint32_t SERVO_WRAP = 20000;
 
 static inline float clampf(float v, float lo, float hi) {
     if (v < lo) return lo;
@@ -17,7 +17,7 @@ void servo_init_all(void) {
     for (int i = 0; i < SERVO_COUNT; i++) {
         gpio_set_function(SERVO_PINS[i], GPIO_FUNC_PWM);
         uint slice = pwm_gpio_to_slice_num(SERVO_PINS[i]);
-        pwm_set_clkdiv(slice, 125.0f); // 125 MHz / 125 = 1 MHz
+        pwm_set_clkdiv(slice, 125.0f); 
         pwm_set_wrap(slice, SERVO_WRAP);
         pwm_set_enabled(slice, true);
         set_servo_angle(SERVO_PINS[i], 0);
@@ -41,14 +41,12 @@ void servo_set_bpm(Servo *servos, float bpm) {
             servos[i].enabled   = true;
             servos[i].last_ts   = now;
             if (servos[i].amplitude <= 0.0f) servos[i].amplitude = 90.0f;
-            if (servos[i].speed_mul <= 0.0f) servos[i].speed_mul = 1.0f; // Default
-            // phase & phase_offset NICHT anfassen -> Phasing bleibt erhalten
+            if (servos[i].speed_mul <= 0.0f) servos[i].speed_mul = 1.0f;
         }
     }
 }
 
 void servo_set_speed_multiplier(Servo *servos, float mul) {
-    // sinnvolle Grenzen
     if (mul < 0.1f) mul = 0.1f;
     if (mul > 5.0f) mul = 5.0f;
     for (int i = 0; i < SERVO_COUNT; i++) {
@@ -67,22 +65,18 @@ void servo_tick(Servo *servos) {
 
         double dt_s = dt_us / 1e6;
 
-        // *** HIER: speed_mul berücksichtigt ***
         float bpm   = clampf(servos[i].bpm, 40.0f, 200.0f);
         float mul   = (servos[i].speed_mul > 0.0f) ? servos[i].speed_mul : 1.0f;
-        double period_s = 60.0 / ((double)bpm * (double)mul); // T = 60/(BPM*mul)
+        double period_s = 60.0 / ((double)bpm * (double)mul); 
         if (period_s < 0.05) period_s = 0.05;
 
-        // Phase 0..1 fortschreiben
         double phase = servos[i].phase + dt_s / period_s;
         phase -= floor(phase);
         servos[i].phase = (float)phase;
 
-        // fester Offset addieren (0..1)
         double phase_total = phase + (double)servos[i].phase_offset;
         phase_total -= floor(phase_total);
 
-        // glatte Sinusbewegung
         double angle = 90.0 + servos[i].amplitude * sin(2.0 * M_PI * phase_total);
         set_servo_angle(servos[i].pin, (float)angle);
     }
@@ -90,9 +84,8 @@ void servo_tick(Servo *servos) {
 
 void servo_center_all(Servo *servos) {
     for (int i = 0; i < SERVO_COUNT; i++) {
-        servos[i].enabled = false;  // stoppt Bewegung
+        servos[i].enabled = false;  
         set_servo_angle(servos[i].pin, 0);
-        // phase / phase_offset unverändert lassen
     }
 }
 
@@ -119,16 +112,15 @@ void servo_init_and_default(Servo *servos){
     for (int i = 0; i < SERVO_COUNT; i++) {
         servos[i].pin = SERVO_PINS[i];
         servos[i].enabled = false;
-        servos[i].amplitude = 90.0f;   // volle Auslenkung
-        servos[i].bpm = 90.0f;         // Default
+        servos[i].amplitude = 90.0f;   
+        servos[i].bpm = 90.0f;         
         servos[i].phase = 0.0f;
         servos[i].last_ts = get_absolute_time();
         set_servo_angle(servos[i].pin, 0);
     }
-     // nach der Schleife, die servos[i] füllt:
     for (int i = 0; i < SERVO_COUNT; i++) {
-    servos[i].speed_mul = 1.0f;   // Default (1 Zyklus pro Schlag)
+    servos[i].speed_mul = 1.0f;  
     }
     servo_set_speed_multiplier(servos, 1.0f);
-    servo_set_uniform_phase_step(servos, 0.125f); // 45° Versatz pro Kanal     
+    servo_set_uniform_phase_step(servos, 0.125f);   
 }

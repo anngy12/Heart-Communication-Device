@@ -11,13 +11,12 @@
 #define I2C_SCL_PIN 5
 #define MAX30102_ADDR 0x57
 
-// ---- BPM-Detektions-Parameter ----
 #define MOVING_AVG_SIZE      8
 #define BPM_AVG_SIZE         4
 #define MIN_VALID_BPM        60
 #define MAX_VALID_BPM        180
 #define MIN_PEAK_INTERVAL_MS 500
-#define FINGER_ON_THRESHOLD  50000  // IR-Durchschnittsschwelle
+#define FINGER_ON_THRESHOLD  50000 
 
 void max30102_init(void);
 uint8_t max30102_read_reg(uint8_t reg);

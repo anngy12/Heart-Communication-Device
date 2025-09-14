@@ -27,8 +27,6 @@ extern int recv_pos;
 
 int init_wifi();
 
-// static void tcp_server_send(void *arg, struct tcp_pcb *tpcb, u16_t len, int mode);
-
 static err_t tcp_server_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err);
 
 static err_t tcp_server_accept(void *arg, struct tcp_pcb *newpcb, err_t err);
@@ -37,8 +35,6 @@ void tcp_server_send_bpm(int bpm);
 
 void poll_wifi();
 
-/* Holt einmalig die letzte empfangene BPM.
-   Gibt true zurück, wenn neu; setzt das "neu"-Flag zurück. */
 bool server_take_bpm(int *out_bpm);
 
-#endif // SERVER_TCP_H
+#endif

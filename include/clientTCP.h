@@ -29,7 +29,6 @@ extern volatile bool client_bpm_new;
 
 extern tcp_client_t client;
 
-// 
 static err_t tcp_client_recv(void *arg, struct tcp_pcb *tpcb, struct pbuf *p, err_t err);
 
 static err_t tcp_client_connected(void *arg, struct tcp_pcb *tpcb, err_t err);
@@ -48,4 +47,4 @@ bool poll_client_wifi(tcp_client_t *client);
 
 bool client_take_bpm(int *out);
 
-#endif // CLIENT_TCP_H
+#endif 
